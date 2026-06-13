@@ -1,0 +1,1052 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>CaloriX — 3D Calorie Calculator</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@300;400;500;600;700&family=Space+Mono:wght@400;700&display=swap');
+
+  :root {
+    --bg: #060912;
+    --surface: rgba(255,255,255,0.04);
+    --surface2: rgba(255,255,255,0.08);
+    --border: rgba(255,255,255,0.1);
+    --accent: #7C3AED;
+    --accent2: #06B6D4;
+    --accent3: #F59E0B;
+    --text: #F1F5F9;
+    --muted: #94A3B8;
+    --glow: rgba(124,58,237,0.4);
+  }
+
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+
+  html { scroll-behavior: smooth; }
+
+  body {
+    font-family: 'Space Grotesk', sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    overflow-x: hidden;
+    min-height: 100vh;
+  }
+
+  /* ── Canvas BG ── */
+  #bg-canvas {
+    position: fixed;
+    inset: 0;
+    z-index: 0;
+    pointer-events: none;
+  }
+
+  /* ── Layout ── */
+  .page {
+    position: relative;
+    z-index: 1;
+    max-width: 900px;
+    margin: 0 auto;
+    padding: 2rem 1.5rem 4rem;
+  }
+
+  /* ── Header ── */
+  header {
+    text-align: center;
+    padding: 3rem 0 2.5rem;
+  }
+
+  .logo {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.5rem;
+    font-family: 'Space Mono', monospace;
+    font-size: 0.75rem;
+    font-weight: 700;
+    letter-spacing: 0.3em;
+    text-transform: uppercase;
+    color: var(--accent2);
+    margin-bottom: 1.5rem;
+  }
+
+  .logo-dot {
+    width: 6px; height: 6px;
+    border-radius: 50%;
+    background: var(--accent2);
+    animation: pulse-dot 2s ease-in-out infinite;
+  }
+
+  @keyframes pulse-dot {
+    0%, 100% { transform: scale(1); opacity: 1; }
+    50% { transform: scale(1.8); opacity: 0.5; }
+  }
+
+  h1 {
+    font-size: clamp(2.4rem, 6vw, 4rem);
+    font-weight: 700;
+    line-height: 1.1;
+    letter-spacing: -0.02em;
+    background: linear-gradient(135deg, #fff 30%, var(--accent2) 70%, var(--accent) 100%);
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+    background-clip: text;
+    margin-bottom: 0.75rem;
+  }
+
+  .subtitle {
+    color: var(--muted);
+    font-size: 1rem;
+    font-weight: 400;
+    max-width: 420px;
+    margin: 0 auto;
+    line-height: 1.6;
+  }
+
+  /* ── Glass Card ── */
+  .card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 24px;
+    padding: 2rem;
+    backdrop-filter: blur(20px);
+    -webkit-backdrop-filter: blur(20px);
+    position: relative;
+    overflow: hidden;
+    transition: border-color 0.3s, box-shadow 0.3s;
+  }
+
+  .card::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    border-radius: inherit;
+    background: radial-gradient(circle at 30% 0%, rgba(124,58,237,0.08) 0%, transparent 60%);
+    pointer-events: none;
+  }
+
+  .card:hover {
+    border-color: rgba(124,58,237,0.3);
+    box-shadow: 0 0 40px rgba(124,58,237,0.1);
+  }
+
+  /* ── Unit Toggle ── */
+  .unit-toggle {
+    display: flex;
+    gap: 0.5rem;
+    margin-bottom: 2rem;
+    background: rgba(255,255,255,0.04);
+    border: 1px solid var(--border);
+    border-radius: 14px;
+    padding: 0.35rem;
+    width: fit-content;
+  }
+
+  .unit-btn {
+    padding: 0.5rem 1.25rem;
+    border: none;
+    border-radius: 10px;
+    font-family: 'Space Grotesk', sans-serif;
+    font-size: 0.85rem;
+    font-weight: 500;
+    cursor: pointer;
+    background: transparent;
+    color: var(--muted);
+    transition: all 0.25s;
+  }
+
+  .unit-btn.active {
+    background: linear-gradient(135deg, var(--accent), #9B59B6);
+    color: white;
+    box-shadow: 0 2px 12px rgba(124,58,237,0.4);
+  }
+
+  /* ── Form Grid ── */
+  .form-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 1.25rem;
+  }
+
+  @media (max-width: 600px) {
+    .form-grid { grid-template-columns: 1fr; }
+  }
+
+  .field {
+    display: flex;
+    flex-direction: column;
+    gap: 0.5rem;
+  }
+
+  .field.full { grid-column: 1 / -1; }
+
+  label {
+    font-size: 0.78rem;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+    color: var(--muted);
+  }
+
+  .input-wrap {
+    position: relative;
+    display: flex;
+    align-items: center;
+  }
+
+  input[type="number"],
+  select {
+    width: 100%;
+    background: rgba(255,255,255,0.05);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 0.75rem 1rem;
+    font-family: 'Space Grotesk', sans-serif;
+    font-size: 1rem;
+    font-weight: 500;
+    color: var(--text);
+    outline: none;
+    transition: border-color 0.25s, box-shadow 0.25s, background 0.25s;
+    -webkit-appearance: none;
+    appearance: none;
+  }
+
+  input[type="number"]:focus,
+  select:focus {
+    border-color: var(--accent);
+    background: rgba(124,58,237,0.07);
+    box-shadow: 0 0 0 3px rgba(124,58,237,0.15);
+  }
+
+  .unit-label {
+    position: absolute;
+    right: 1rem;
+    font-size: 0.8rem;
+    color: var(--muted);
+    font-weight: 500;
+    pointer-events: none;
+  }
+
+  select option {
+    background: #0F1629;
+    color: var(--text);
+  }
+
+  /* ── Gender Radio ── */
+  .gender-group {
+    display: flex;
+    gap: 0.75rem;
+  }
+
+  .gender-btn {
+    flex: 1;
+    padding: 0.75rem;
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    background: rgba(255,255,255,0.04);
+    color: var(--muted);
+    font-family: 'Space Grotesk', sans-serif;
+    font-size: 0.9rem;
+    font-weight: 500;
+    cursor: pointer;
+    transition: all 0.25s;
+    text-align: center;
+  }
+
+  .gender-btn.active {
+    border-color: var(--accent2);
+    background: rgba(6,182,212,0.1);
+    color: var(--accent2);
+  }
+
+  /* ── Activity Slider ── */
+  .activity-cards {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 0.6rem;
+  }
+
+  @media (max-width: 600px) {
+    .activity-cards { grid-template-columns: repeat(2, 1fr); }
+  }
+
+  .activity-card {
+    padding: 0.75rem 0.5rem;
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    background: rgba(255,255,255,0.03);
+    cursor: pointer;
+    transition: all 0.25s;
+    text-align: center;
+    position: relative;
+  }
+
+  .activity-card .emoji { font-size: 1.4rem; display: block; margin-bottom: 0.3rem; }
+  .activity-card .act-name { font-size: 0.72rem; font-weight: 600; color: var(--muted); display: block; }
+  .activity-card .act-mult { font-family: 'Space Mono', monospace; font-size: 0.68rem; color: rgba(255,255,255,0.3); }
+
+  .activity-card.active {
+    border-color: var(--accent3);
+    background: rgba(245,158,11,0.1);
+    box-shadow: 0 0 20px rgba(245,158,11,0.15);
+  }
+
+  .activity-card.active .act-name { color: var(--accent3); }
+
+  /* ── Calculate Button ── */
+  .btn-calc {
+    width: 100%;
+    padding: 1.1rem;
+    margin-top: 1.75rem;
+    background: linear-gradient(135deg, var(--accent) 0%, #9B59B6 50%, var(--accent2) 100%);
+    background-size: 200% 200%;
+    border: none;
+    border-radius: 14px;
+    color: white;
+    font-family: 'Space Grotesk', sans-serif;
+    font-size: 1rem;
+    font-weight: 700;
+    letter-spacing: 0.04em;
+    cursor: pointer;
+    transition: transform 0.2s, box-shadow 0.2s, background-position 0.4s;
+    animation: gradient-shift 4s ease infinite;
+    position: relative;
+    overflow: hidden;
+  }
+
+  @keyframes gradient-shift {
+    0% { background-position: 0% 50%; }
+    50% { background-position: 100% 50%; }
+    100% { background-position: 0% 50%; }
+  }
+
+  .btn-calc::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(135deg, rgba(255,255,255,0.1), transparent);
+    opacity: 0;
+    transition: opacity 0.2s;
+  }
+
+  .btn-calc:hover { transform: translateY(-2px); box-shadow: 0 8px 30px rgba(124,58,237,0.5); }
+  .btn-calc:hover::after { opacity: 1; }
+  .btn-calc:active { transform: translateY(0); }
+
+  /* ── Results Panel ── */
+  #results {
+    margin-top: 2rem;
+    display: none;
+    animation: slide-up 0.5s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+  }
+
+  @keyframes slide-up {
+    from { opacity: 0; transform: translateY(30px); }
+    to { opacity: 1; transform: translateY(0); }
+  }
+
+  .results-header {
+    text-align: center;
+    margin-bottom: 1.5rem;
+  }
+
+  .results-header h2 {
+    font-size: 1.25rem;
+    font-weight: 600;
+    color: var(--text);
+    margin-bottom: 0.3rem;
+  }
+
+  .results-header p { color: var(--muted); font-size: 0.85rem; }
+
+  /* ── Calorie Gauge ── */
+  .gauge-wrap {
+    position: relative;
+    width: 220px;
+    height: 220px;
+    margin: 0 auto 2rem;
+  }
+
+  #gauge-canvas { width: 100%; height: 100%; }
+
+  .gauge-center {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    pointer-events: none;
+  }
+
+  .gauge-cal {
+    font-family: 'Space Mono', monospace;
+    font-size: 2.4rem;
+    font-weight: 700;
+    color: var(--text);
+    line-height: 1;
+    animation: count-up 1s ease-out forwards;
+  }
+
+  .gauge-label {
+    font-size: 0.72rem;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.1em;
+    color: var(--muted);
+    margin-top: 0.25rem;
+  }
+
+  /* ── Goal Cards ── */
+  .goals-grid {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 1rem;
+    margin-bottom: 1.5rem;
+  }
+
+  @media (max-width: 600px) {
+    .goals-grid { grid-template-columns: 1fr; }
+  }
+
+  .goal-card {
+    padding: 1.25rem 1rem;
+    border-radius: 16px;
+    text-align: center;
+    border: 1px solid transparent;
+    position: relative;
+    overflow: hidden;
+    transition: transform 0.2s, box-shadow 0.2s;
+    cursor: default;
+  }
+
+  .goal-card:hover { transform: translateY(-3px); }
+
+  .goal-card.lose {
+    background: rgba(239, 68, 68, 0.08);
+    border-color: rgba(239, 68, 68, 0.2);
+  }
+
+  .goal-card.maintain {
+    background: rgba(6, 182, 212, 0.08);
+    border-color: rgba(6, 182, 212, 0.25);
+  }
+
+  .goal-card.gain {
+    background: rgba(16, 185, 129, 0.08);
+    border-color: rgba(16, 185, 129, 0.2);
+  }
+
+  .goal-icon { font-size: 1.5rem; margin-bottom: 0.4rem; display: block; }
+
+  .goal-cal {
+    font-family: 'Space Mono', monospace;
+    font-size: 1.5rem;
+    font-weight: 700;
+    display: block;
+    line-height: 1;
+    margin-bottom: 0.25rem;
+  }
+
+  .goal-card.lose .goal-cal { color: #F87171; }
+  .goal-card.maintain .goal-cal { color: var(--accent2); }
+  .goal-card.gain .goal-cal { color: #34D399; }
+
+  .goal-name { font-size: 0.75rem; font-weight: 600; color: var(--muted); }
+
+  /* ── BMR Stat ── */
+  .bmr-strip {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    background: rgba(255,255,255,0.04);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 1rem 1.25rem;
+  }
+
+  .bmr-label { font-size: 0.8rem; color: var(--muted); font-weight: 500; }
+
+  .bmr-val {
+    font-family: 'Space Mono', monospace;
+    font-size: 1.1rem;
+    font-weight: 700;
+    color: var(--accent3);
+  }
+
+  /* ── Section dividers ── */
+  .section-title {
+    font-size: 0.72rem;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.12em;
+    color: var(--muted);
+    margin-bottom: 0.75rem;
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+  }
+
+  .section-title::after {
+    content: '';
+    flex: 1;
+    height: 1px;
+    background: var(--border);
+  }
+
+  /* ── Zigzag ── */
+  .zigzag-table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 0.85rem;
+    margin-top: 0.5rem;
+  }
+
+  .zigzag-table th {
+    padding: 0.5rem 0.75rem;
+    font-size: 0.7rem;
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+    color: var(--muted);
+    font-weight: 600;
+    text-align: left;
+    border-bottom: 1px solid var(--border);
+  }
+
+  .zigzag-table td {
+    padding: 0.55rem 0.75rem;
+    color: var(--text);
+    font-weight: 500;
+    border-bottom: 1px solid rgba(255,255,255,0.04);
+  }
+
+  .zigzag-table tr:last-child td { border-bottom: none; }
+
+  .cal-pill {
+    display: inline-block;
+    padding: 0.15rem 0.6rem;
+    border-radius: 20px;
+    font-family: 'Space Mono', monospace;
+    font-size: 0.78rem;
+    font-weight: 700;
+  }
+
+  .cal-hi { background: rgba(16,185,129,0.15); color: #34D399; }
+  .cal-lo { background: rgba(239,68,68,0.15); color: #F87171; }
+
+  /* ── Error ── */
+  .error-msg {
+    color: #F87171;
+    font-size: 0.82rem;
+    margin-top: 0.5rem;
+    display: none;
+    align-items: center;
+    gap: 0.4rem;
+  }
+
+  /* ── Floating particles via CSS ── */
+  .particle {
+    position: fixed;
+    border-radius: 50%;
+    pointer-events: none;
+    animation: float-particle linear infinite;
+    opacity: 0;
+    z-index: 0;
+  }
+
+  @keyframes float-particle {
+    0% { transform: translateY(100vh) scale(0); opacity: 0; }
+    10% { opacity: 0.6; }
+    90% { opacity: 0.3; }
+    100% { transform: translateY(-10vh) scale(1); opacity: 0; }
+  }
+</style>
+</head>
+<body>
+
+<canvas id="bg-canvas"></canvas>
+
+<div class="page">
+  <header>
+    <div class="logo"><span class="logo-dot"></span> CaloriX Pro <span class="logo-dot"></span></div>
+    <h1>Know Your Fuel</h1>
+    <p class="subtitle">Calculate your daily calorie needs in seconds — with beautiful 3D precision.</p>
+  </header>
+
+  <!-- ── Calculator Card ── -->
+  <div class="card" id="calc-card">
+    <!-- Unit Toggle -->
+    <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:1rem;margin-bottom:1.75rem;">
+      <div class="unit-toggle">
+        <button class="unit-btn active" data-unit="imperial" onclick="setUnit('imperial')">Imperial</button>
+        <button class="unit-btn" data-unit="metric" onclick="setUnit('metric')">Metric</button>
+      </div>
+      <div class="gender-group" style="flex:1;max-width:220px;">
+        <button class="gender-btn active" id="btn-male" onclick="setGender('male')">♂ Male</button>
+        <button class="gender-btn" id="btn-female" onclick="setGender('female')">♀ Female</button>
+      </div>
+    </div>
+
+    <div class="form-grid">
+      <!-- Age -->
+      <div class="field">
+        <label>Age</label>
+        <div class="input-wrap">
+          <input type="number" id="age" min="15" max="80" placeholder="25">
+          <span class="unit-label">yrs</span>
+        </div>
+      </div>
+
+      <!-- Weight -->
+      <div class="field">
+        <label>Weight</label>
+        <div class="input-wrap">
+          <input type="number" id="weight" min="1" placeholder="154">
+          <span class="unit-label" id="weight-unit">lbs</span>
+        </div>
+      </div>
+
+      <!-- Height imperial -->
+      <div class="field" id="height-imperial">
+        <label>Height</label>
+        <div class="input-wrap" style="gap:0.5rem;">
+          <input type="number" id="height-ft" min="1" max="9" placeholder="5" style="width:50%;">
+          <span class="unit-label" style="right:auto;position:relative;margin: 0 0.2rem;">ft</span>
+          <input type="number" id="height-in" min="0" max="11" placeholder="10" style="width:50%;">
+          <span class="unit-label">in</span>
+        </div>
+      </div>
+
+      <!-- Height metric (hidden) -->
+      <div class="field" id="height-metric" style="display:none;">
+        <label>Height</label>
+        <div class="input-wrap">
+          <input type="number" id="height-cm" min="50" max="280" placeholder="178">
+          <span class="unit-label">cm</span>
+        </div>
+      </div>
+
+      <!-- Activity full-width -->
+      <div class="field full">
+        <label>Activity Level</label>
+        <div class="activity-cards" id="activity-group">
+          <div class="activity-card active" data-mult="1.2" onclick="setActivity(this,1.2)">
+            <span class="emoji">🛋️</span>
+            <span class="act-name">Sedentary</span>
+            <span class="act-mult">×1.2</span>
+          </div>
+          <div class="activity-card" data-mult="1.375" onclick="setActivity(this,1.375)">
+            <span class="emoji">🚶</span>
+            <span class="act-name">Light</span>
+            <span class="act-mult">×1.375</span>
+          </div>
+          <div class="activity-card" data-mult="1.55" onclick="setActivity(this,1.55)">
+            <span class="emoji">🏃</span>
+            <span class="act-name">Moderate</span>
+            <span class="act-mult">×1.55</span>
+          </div>
+          <div class="activity-card" data-mult="1.725" onclick="setActivity(this,1.725)">
+            <span class="emoji">💪</span>
+            <span class="act-name">Active</span>
+            <span class="act-mult">×1.725</span>
+          </div>
+          <div class="activity-card" data-mult="1.9" onclick="setActivity(this,1.9)">
+            <span class="emoji">🔥</span>
+            <span class="act-name">Very Active</span>
+            <span class="act-mult">×1.9</span>
+          </div>
+          <div class="activity-card" data-mult="2.1" onclick="setActivity(this,2.1)">
+            <span class="emoji">⚡</span>
+            <span class="act-name">Extra Active</span>
+            <span class="act-mult">×2.1</span>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="error-msg" id="error-msg">⚠ Please fill in all fields with valid values.</div>
+
+    <button class="btn-calc" onclick="calculate()">Calculate My Calories ↗</button>
+  </div>
+
+  <!-- ── Results ── -->
+  <div id="results">
+    <div class="card" style="margin-top:1.5rem;">
+      <div class="results-header">
+        <h2>Your Daily Calorie Target</h2>
+        <p>Based on Mifflin–St Jeor equation</p>
+      </div>
+
+      <!-- Animated Gauge -->
+      <div class="gauge-wrap">
+        <canvas id="gauge-canvas" width="220" height="220"></canvas>
+        <div class="gauge-center">
+          <span class="gauge-cal" id="gauge-number">0</span>
+          <span class="gauge-label">kcal / day</span>
+        </div>
+      </div>
+
+      <!-- Goal Cards -->
+      <div class="section-title">Goals</div>
+      <div class="goals-grid">
+        <div class="goal-card lose">
+          <span class="goal-icon">📉</span>
+          <span class="goal-cal" id="res-lose">—</span>
+          <span class="goal-name">Lose Weight</span>
+        </div>
+        <div class="goal-card maintain">
+          <span class="goal-icon">⚖️</span>
+          <span class="goal-cal" id="res-maintain">—</span>
+          <span class="goal-name">Maintain</span>
+        </div>
+        <div class="goal-card gain">
+          <span class="goal-icon">📈</span>
+          <span class="goal-cal" id="res-gain">—</span>
+          <span class="goal-name">Gain Weight</span>
+        </div>
+      </div>
+
+      <!-- BMR Strip -->
+      <div class="bmr-strip" style="margin-bottom:1.5rem;">
+        <span class="bmr-label">🫀 Basal Metabolic Rate (at rest)</span>
+        <span class="bmr-val" id="res-bmr">—</span>
+      </div>
+
+      <!-- Zigzag -->
+      <div class="section-title">Zigzag Calorie Cycling</div>
+      <table class="zigzag-table">
+        <thead>
+          <tr>
+            <th>Day</th>
+            <th>Plan A (5 low / 2 high)</th>
+            <th>Plan B (gradual)</th>
+          </tr>
+        </thead>
+        <tbody id="zigzag-body"></tbody>
+      </table>
+    </div>
+  </div>
+</div>
+
+<!-- ──────── Scripts ──────── -->
+<script>
+  /* ── State ── */
+  let unit = 'imperial';
+  let gender = 'male';
+  let actMult = 1.2;
+
+  function setUnit(u) {
+    unit = u;
+    document.querySelectorAll('.unit-btn').forEach(b => b.classList.toggle('active', b.dataset.unit === u));
+    document.getElementById('height-imperial').style.display = u === 'imperial' ? '' : 'none';
+    document.getElementById('height-metric').style.display = u === 'metric' ? '' : 'none';
+    document.getElementById('weight-unit').textContent = u === 'imperial' ? 'lbs' : 'kg';
+    document.querySelector('#calc-card input[id="weight"]').placeholder = u === 'imperial' ? '154' : '70';
+  }
+
+  function setGender(g) {
+    gender = g;
+    document.getElementById('btn-male').classList.toggle('active', g === 'male');
+    document.getElementById('btn-female').classList.toggle('active', g === 'female');
+  }
+
+  function setActivity(el, mult) {
+    actMult = mult;
+    document.querySelectorAll('.activity-card').forEach(c => c.classList.remove('active'));
+    el.classList.add('active');
+  }
+
+  /* ── Calculate ── */
+  function calculate() {
+    const age = parseFloat(document.getElementById('age').value);
+    let weightKg, heightCm;
+
+    if (unit === 'imperial') {
+      const lbs = parseFloat(document.getElementById('weight').value);
+      const ft  = parseFloat(document.getElementById('height-ft').value) || 0;
+      const ins = parseFloat(document.getElementById('height-in').value) || 0;
+      weightKg  = lbs * 0.453592;
+      heightCm  = (ft * 12 + ins) * 2.54;
+    } else {
+      weightKg = parseFloat(document.getElementById('weight').value);
+      heightCm = parseFloat(document.getElementById('height-cm').value);
+    }
+
+    const errEl = document.getElementById('error-msg');
+    if (!age || !weightKg || !heightCm || age < 15 || age > 80) {
+      errEl.style.display = 'flex';
+      return;
+    }
+    errEl.style.display = 'none';
+
+    // Mifflin-St Jeor
+    let bmr = 10 * weightKg + 6.25 * heightCm - 5 * age;
+    bmr += gender === 'male' ? 5 : -161;
+
+    const tdee = Math.round(bmr * actMult);
+    const bmrR = Math.round(bmr);
+
+    document.getElementById('res-bmr').textContent = bmrR + ' kcal';
+    document.getElementById('res-lose').textContent = (tdee - 500) + '';
+    document.getElementById('res-maintain').textContent = tdee + '';
+    document.getElementById('res-gain').textContent = (tdee + 500) + '';
+
+    buildZigzag(tdee);
+    showResults(tdee);
+  }
+
+  function buildZigzag(tdee) {
+    const days = ['Mon','Tue','Wed','Thu','Fri','Sat','Sun'];
+    // Plan A: 5 low, 2 high
+    const hiA = Math.round(tdee + 300);
+    const loA = Math.round((tdee * 7 - hiA * 2) / 5);
+    // Plan B: gradual ramp
+    const planB = [tdee - 200, tdee - 100, tdee, tdee + 100, tdee + 200, tdee + 100, tdee].map(Math.round);
+
+    const tbody = document.getElementById('zigzag-body');
+    tbody.innerHTML = '';
+    days.forEach((d, i) => {
+      const isHighA = i >= 5;
+      const calA = isHighA ? hiA : loA;
+      const calB = planB[i];
+      tbody.innerHTML += `
+        <tr>
+          <td>${d}</td>
+          <td><span class="cal-pill ${isHighA ? 'cal-hi' : 'cal-lo'}">${calA}</span></td>
+          <td><span class="cal-pill ${calB >= tdee ? 'cal-hi' : 'cal-lo'}">${calB}</span></td>
+        </tr>`;
+    });
+  }
+
+  /* ── Show + Animate ── */
+  function showResults(tdee) {
+    const el = document.getElementById('results');
+    el.style.display = 'block';
+    el.style.animation = 'none';
+    el.offsetHeight;
+    el.style.animation = '';
+
+    el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+
+    setTimeout(() => {
+      animateGauge(tdee);
+      animateCount(document.getElementById('gauge-number'), tdee, 1200);
+    }, 200);
+  }
+
+  function animateCount(el, target, dur) {
+    const start = performance.now();
+    function tick(now) {
+      const t = Math.min((now - start) / dur, 1);
+      const ease = 1 - Math.pow(1 - t, 4);
+      el.textContent = Math.round(ease * target);
+      if (t < 1) requestAnimationFrame(tick);
+    }
+    requestAnimationFrame(tick);
+  }
+
+  /* ── Gauge Canvas ── */
+  function animateGauge(tdee) {
+    const canvas = document.getElementById('gauge-canvas');
+    const ctx = canvas.getContext('2d');
+    const W = canvas.width, H = canvas.height;
+    const cx = W / 2, cy = H / 2, r = W * 0.42;
+    const startAngle = Math.PI * 0.75;
+    const totalArc = Math.PI * 1.5;
+    const target = Math.min(tdee / 4000, 1);
+
+    let prog = 0;
+    const dur = 1200;
+    const t0 = performance.now();
+
+    function draw(now) {
+      ctx.clearRect(0, 0, W, H);
+      const t = Math.min((now - t0) / dur, 1);
+      const ease = 1 - Math.pow(1 - t, 4);
+      prog = ease * target;
+
+      // track
+      ctx.beginPath();
+      ctx.arc(cx, cy, r, startAngle, startAngle + totalArc);
+      ctx.strokeStyle = 'rgba(255,255,255,0.06)';
+      ctx.lineWidth = 14;
+      ctx.lineCap = 'round';
+      ctx.stroke();
+
+      // fill
+      const gradient = ctx.createLinearGradient(0, 0, W, H);
+      gradient.addColorStop(0, '#7C3AED');
+      gradient.addColorStop(0.5, '#06B6D4');
+      gradient.addColorStop(1, '#F59E0B');
+
+      ctx.beginPath();
+      ctx.arc(cx, cy, r, startAngle, startAngle + totalArc * prog);
+      ctx.strokeStyle = gradient;
+      ctx.lineWidth = 14;
+      ctx.lineCap = 'round';
+      ctx.stroke();
+
+      // glow dot
+      const angle = startAngle + totalArc * prog;
+      const dx = cx + r * Math.cos(angle);
+      const dy = cy + r * Math.sin(angle);
+      const grd = ctx.createRadialGradient(dx, dy, 0, dx, dy, 18);
+      grd.addColorStop(0, 'rgba(6,182,212,0.8)');
+      grd.addColorStop(1, 'rgba(6,182,212,0)');
+      ctx.beginPath();
+      ctx.arc(dx, dy, 18, 0, Math.PI * 2);
+      ctx.fillStyle = grd;
+      ctx.fill();
+
+      ctx.beginPath();
+      ctx.arc(dx, dy, 7, 0, Math.PI * 2);
+      ctx.fillStyle = '#fff';
+      ctx.fill();
+
+      if (t < 1) requestAnimationFrame(draw);
+    }
+    requestAnimationFrame(draw);
+  }
+
+  /* ── 3D Background (Three.js via CDN) ── */
+  const script = document.createElement('script');
+  script.src = 'https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js';
+  script.onload = initThree;
+  document.head.appendChild(script);
+
+  function initThree() {
+    const canvas = document.getElementById('bg-canvas');
+    const renderer = new THREE.WebGLRenderer({ canvas, alpha: true, antialias: true });
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+    renderer.setSize(window.innerWidth, window.innerHeight);
+
+    const scene = new THREE.Scene();
+    const camera = new THREE.PerspectiveCamera(60, window.innerWidth / window.innerHeight, 0.1, 100);
+    camera.position.z = 5;
+
+    // Particles field
+    const count = 1200;
+    const geo = new THREE.BufferGeometry();
+    const pos = new Float32Array(count * 3);
+    const col = new Float32Array(count * 3);
+    const sizes = new Float32Array(count);
+
+    const colors = [
+      new THREE.Color('#7C3AED'),
+      new THREE.Color('#06B6D4'),
+      new THREE.Color('#F59E0B'),
+      new THREE.Color('#EC4899'),
+    ];
+
+    for (let i = 0; i < count; i++) {
+      pos[i * 3]     = (Math.random() - 0.5) * 20;
+      pos[i * 3 + 1] = (Math.random() - 0.5) * 20;
+      pos[i * 3 + 2] = (Math.random() - 0.5) * 10;
+      const c = colors[Math.floor(Math.random() * colors.length)];
+      col[i * 3] = c.r; col[i * 3 + 1] = c.g; col[i * 3 + 2] = c.b;
+      sizes[i] = Math.random() * 3 + 1;
+    }
+
+    geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+    geo.setAttribute('color', new THREE.BufferAttribute(col, 3));
+    geo.setAttribute('size', new THREE.BufferAttribute(sizes, 1));
+
+    const mat = new THREE.PointsMaterial({
+      size: 0.04,
+      vertexColors: true,
+      transparent: true,
+      opacity: 0.7,
+      sizeAttenuation: true,
+    });
+
+    const particles = new THREE.Points(geo, mat);
+    scene.add(particles);
+
+    // Floating 3D shapes
+    const shapes = [];
+    const shapeGeos = [
+      new THREE.IcosahedronGeometry(0.3, 0),
+      new THREE.OctahedronGeometry(0.25, 0),
+      new THREE.TetrahedronGeometry(0.3, 0),
+    ];
+    const accentColors = [0x7C3AED, 0x06B6D4, 0xF59E0B, 0xEC4899];
+
+    for (let i = 0; i < 8; i++) {
+      const g = shapeGeos[i % shapeGeos.length];
+      const m = new THREE.MeshPhongMaterial({
+        color: accentColors[i % accentColors.length],
+        transparent: true,
+        opacity: 0.15,
+        wireframe: true,
+      });
+      const mesh = new THREE.Mesh(g, m);
+      mesh.position.set(
+        (Math.random() - 0.5) * 12,
+        (Math.random() - 0.5) * 8,
+        (Math.random() - 0.5) * 3 - 1
+      );
+      mesh.userData.speed = { x: (Math.random() - 0.5) * 0.004, y: (Math.random() - 0.5) * 0.004 };
+      scene.add(mesh);
+      shapes.push(mesh);
+    }
+
+    // Ambient + directional light
+    scene.add(new THREE.AmbientLight(0xffffff, 0.4));
+    const dLight = new THREE.DirectionalLight(0x7C3AED, 1);
+    dLight.position.set(5, 5, 5);
+    scene.add(dLight);
+
+    // Mouse parallax
+    let mx = 0, my = 0;
+    document.addEventListener('mousemove', e => {
+      mx = (e.clientX / window.innerWidth - 0.5) * 0.5;
+      my = (e.clientY / window.innerHeight - 0.5) * 0.5;
+    });
+
+    window.addEventListener('resize', () => {
+      renderer.setSize(window.innerWidth, window.innerHeight);
+      camera.aspect = window.innerWidth / window.innerHeight;
+      camera.updateProjectionMatrix();
+    });
+
+    const clock = new THREE.Clock();
+
+    (function animate() {
+      requestAnimationFrame(animate);
+      const t = clock.getElapsedTime();
+
+      particles.rotation.y = t * 0.02 + mx * 0.3;
+      particles.rotation.x = t * 0.01 - my * 0.2;
+
+      shapes.forEach((s, i) => {
+        s.rotation.x += s.userData.speed.x;
+        s.rotation.y += s.userData.speed.y;
+        s.position.y += Math.sin(t * 0.5 + i) * 0.001;
+      });
+
+      camera.position.x += (mx * 0.5 - camera.position.x) * 0.05;
+      camera.position.y += (-my * 0.5 - camera.position.y) * 0.05;
+
+      renderer.render(scene, camera);
+    })();
+  }
+
+  /* ── CSS Particles ── */
+  (function spawnParticles() {
+    for (let i = 0; i < 12; i++) {
+      const el = document.createElement('div');
+      el.className = 'particle';
+      const size = Math.random() * 5 + 2;
+      const colors = ['rgba(124,58,237,0.6)', 'rgba(6,182,212,0.6)', 'rgba(245,158,11,0.5)', 'rgba(236,72,153,0.5)'];
+      Object.assign(el.style, {
+        width: size + 'px',
+        height: size + 'px',
+        background: colors[Math.floor(Math.random() * colors.length)],
+        left: (Math.random() * 100) + 'vw',
+        animationDuration: (Math.random() * 15 + 12) + 's',
+        animationDelay: (Math.random() * 10) + 's',
+      });
+      document.body.appendChild(el);
+    }
+  })();
+</script>
+</body>
+</html>
